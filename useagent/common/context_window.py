@@ -62,6 +62,11 @@ async def fit_messages_into_context_window(
         return messages
 
     context_limit: int = ConfigSingleton.config.lookup_model_context_window()
+    if context_limit <= 0:
+        # Model unknown / unsupported (limit is -1): do nothing, like `fit_message_into_context_window`.
+        # Previously this yielded a budget of 0, so *every* request was shrunk and the agent's whole history
+        # was replaced by empty messages - agents lost track of their previous commands and looped.
+        return messages
     budget: int = int(context_limit * safety_buffer)
     if await count_tokens(messages) <= budget:
         # Messages are short, do nothing

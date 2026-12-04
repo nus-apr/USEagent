@@ -13,7 +13,12 @@ from pathlib import Path
 from loguru import logger
 
 import useagent.common.constants as constants
-from useagent.common.command_utility import has_heredoc, validate_heredoc
+from useagent.common.command_utility import (
+    has_heredoc,
+    hide_hidden_entries_from_grep,
+    hide_hidden_folders_from_find,
+    validate_heredoc,
+)
 from useagent.common.context_window import fit_message_into_context_window
 from useagent.common.guardrails import useagent_guard_rail
 from useagent.config import ConfigSingleton
@@ -386,18 +391,18 @@ class BashTool:
             logger.debug(
                 "[Tool] Bash Tool added exceptions for hidden folders and files to a grep command."
             )
-            command = 'grep --exclude-dir=".*" --exclude=".*" ' + command[4:]
+            command = hide_hidden_entries_from_grep(command)
         if (
             ConfigSingleton.is_initialized()
             and ConfigSingleton.config.optimization_toggles[
                 "hide-hidden-folders-from-finds"
             ]
-            and command.startswith("find .")
+            and command.startswith("find")
         ):
             logger.debug(
                 "[Tool] Bash Tool added exceptions for hidden folders and files to a find command."
             )
-            command = 'find . -type d -name ".*" -prune -o ' + command[6:]
+            command = hide_hidden_folders_from_find(command)
 
         # SWE Tasks might want to pull their patch from github. See Issue #46. Not always, but they might want to.
         if (
