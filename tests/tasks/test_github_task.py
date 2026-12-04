@@ -65,7 +65,10 @@ def test_get_working_directory_returns_correct_path(tmp_path):
     "url",
     [
         "https://github.com/octocat/Hello-World.git",
-        "git@github.com:octocat/Hello-World.git",
+        pytest.param(
+            "git@github.com:octocat/Hello-World.git",
+            marks=pytest.mark.requires_github_ssh,
+        ),
     ],
 )
 def test_clone_public_github_repo(tmp_path, url):
@@ -80,7 +83,10 @@ def test_clone_public_github_repo(tmp_path, url):
     "url",
     [
         "https://github.com/octocat/Hello-World.git",
-        "git@github.com:octocat/Hello-World.git",
+        pytest.param(
+            "git@github.com:octocat/Hello-World.git",
+            marks=pytest.mark.requires_github_ssh,
+        ),
     ],
 )
 def test_public_github_repo_git_log(tmp_path, url):
@@ -97,7 +103,10 @@ def test_public_github_repo_git_log(tmp_path, url):
     "url",
     [
         "https://github.com/octocat/Hello-World.git",
-        "git@github.com:octocat/Hello-World.git",
+        pytest.param(
+            "git@github.com:octocat/Hello-World.git",
+            marks=pytest.mark.requires_github_ssh,
+        ),
     ],
 )
 def test_working_directory_has_files(tmp_path, url):
