@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its outdated runs; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # Installs from uv.lock (Python version from .python-version); the pyright hook reuses this env.
+      - run: uv sync --frozen --extra dev
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - run: uv run --frozen pre-commit run --all-files --show-diff-on-failure
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen --extra dev
+
+      # Some tests create commits
+      - run: |
+          git config --global user.name "CI Bot"
+          git config --global user.email "ci@example.com"
+
+      # pytest.ini deselects `slow` tests; they run in the `slow-tests` job on main.
+      - run: uv run --frozen pytest --cov=useagent --cov-report=term
+
+  slow-tests:
+    # Clones large repositories and downloads the SWE-bench dataset: only on main or on demand.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen --extra dev
+
+      - run: |
+          git config --global user.name "CI Bot"
+          git config --global user.email "ci@example.com"
+
+      - run: uv run --frozen pytest -m slow
