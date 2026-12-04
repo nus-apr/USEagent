@@ -1317,7 +1317,10 @@ async def test_git_clone_blocked_when_swebench_toggle_on(url: str, tmp_path: Pat
 @pytest.mark.parametrize(
     "url",
     [
-        "git@github.com:octocat/Hello-World.git",
+        pytest.param(
+            "git@github.com:octocat/Hello-World.git",
+            marks=pytest.mark.requires_github_ssh,
+        ),
         "https://github.com/octocat/Hello-World.git",
     ],
 )
@@ -1344,7 +1347,10 @@ async def test_git_clone_allowed_when_toggle_off_even_for_swebench(
 @pytest.mark.parametrize(
     "url",
     [
-        "git@github.com:octocat/Hello-World.git",
+        pytest.param(
+            "git@github.com:octocat/Hello-World.git",
+            marks=pytest.mark.requires_github_ssh,
+        ),
         "https://github.com/octocat/Hello-World.git",
     ],
 )
