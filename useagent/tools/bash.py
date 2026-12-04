@@ -125,8 +125,11 @@ class _BashSession:
                 data = await stream.read(4096)
                 if not data:
                     break
+                # Only search the newly read chunk (plus an overlap for a sentinel split across reads).
+                # Searching the whole buffer after every 4KB read is quadratic: 32MB of output took ~2 minutes.
+                start = max(0, len(buf) - len(sentinel) + 1) if sentinel else 0
                 buf.extend(data)
-                if sentinel and sentinel in buf:
+                if sentinel and sentinel in buf[start:]:
                     return True
             return False
 

@@ -4,51 +4,55 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - pyproject.toml
+      - uv.lock
+      - useagent/**
+      - microagents/**
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build-with-usebench:
+  build:
+    name: build (usebench=${{ matrix.usebench }})
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The usebench image needs the private use-bench repository (SSH deploy key), so it is only built on main.
+        usebench: ${{ fromJSON(github.event_name == 'pull_request' && '[false]' || '[false, true]') }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v3
 
-      - name: Start SSH agent and build docker image (usebench enabled)
+      - name: Load SSH deploy key for the private use-bench repository
+        if: matrix.usebench
+        env:
+          GH_SSH_KEY_B64: ${{ secrets.GH_SSH_KEY_B64 }}
         run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.GH_SSH_KEY_B64 }}" | base64 -d > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
           eval "$(ssh-agent -s)"
-          ssh-add ~/.ssh/id_ed25519
-          DOCKER_BUILDKIT=1 docker build \
-            --ssh default \
-            --build-arg USEBENCH_ENABLED=true \
-            --build-arg COMMIT_SHA="${{ github.sha }}" \
-            -t useagent-turbo:dev .
-        shell: bash
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "$GH_SSH_KEY_B64" | base64 -d | ssh-add -
 
-  build-no-usebench:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build docker image (usebench disabled)
-        run: |
-          DOCKER_BUILDKIT=1 docker build \
-            --build-arg USEBENCH_ENABLED=false \
-            --build-arg COMMIT_SHA="${{ github.sha }}" \
-            -t useagent-turbo:dev-nousebench .
-        shell: bash
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          ssh: ${{ matrix.usebench && 'default' || '' }}
+          build-args: |
+            USEBENCH_ENABLED=${{ matrix.usebench }}
+            COMMIT_SHA=${{ github.sha }}
+          tags: useagent:ci-usebench-${{ matrix.usebench }}
+          cache-from: type=gha,scope=usebench-${{ matrix.usebench }}
+          cache-to: type=gha,mode=max,scope=usebench-${{ matrix.usebench }}
