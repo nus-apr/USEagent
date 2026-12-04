@@ -658,7 +658,7 @@ async def test_stderr_flood_should_not_deadlock(tmp_path: Path):
 @pytest.mark.asyncio
 @pytest.mark.regression
 @pytest.mark.tool
-@pytest.mark.slow
+@pytest.mark.time_sensitive
 async def test_output_flood_should_abort_quickly_on_large_stdout(tmp_path: Path):
     init_bash_tool(str(tmp_path))
     tool = make_bash_tool_for_agent("AGENT-OVERFLOW-PORTABLE")
@@ -670,9 +670,12 @@ async def test_output_flood_should_abort_quickly_on_large_stdout(tmp_path: Path)
     # This is large enough to trip typical caps but still quick.
     cmd = r"head -c 33554432 /dev/zero | tr '\0' x"
 
+    start = time.monotonic()
     result = await tool(cmd)
 
     assert isinstance(result, ToolErrorInfo)
+    # Regression: the sentinel search used to rescan the whole buffer per 4KB chunk (~2 minutes for 32MB)
+    assert time.monotonic() - start < 30
 
 
 @pytest.mark.asyncio
