@@ -157,6 +157,17 @@ def view_command_history(
 # ===================================================================
 
 
+# DevNote: Every probing agent needs a user prompt. Without one the request only holds instructions,
+# which the OpenAI Responses API (used e.g. for `openai-responses:` and `ollama:` models) rejects with
+# "One of input ... must be provided". It also gives the model an explicit goal for each probing step.
+_PROBE_PROMPTS: dict[str, str] = {
+    "project_root": "Determine the root directory of the project, starting from the current working directory.",
+    "git_status": "Report the git status of the project in the current working directory.",
+    "commands": "Identify and verify the most relevant commands (setup, build, test, run, linting) of the project in the current working directory.",
+    "packages": "Identify the relevant packages installed on the system and in the development environment of the project in the current working directory.",
+}
+
+
 async def probe_environment(ctx: RunContext[TaskState]) -> Environment:
     """Investigate the currently active environment relevant to the project.
 
@@ -180,6 +191,7 @@ async def probe_environment(ctx: RunContext[TaskState]) -> Environment:
     logger.trace("[Probing Agent] Looking for Project root (Path)")
     path_probing_agent = init_probing_agent(output_type=Path, deps_type=None)
     path_probing_agent_result = await path_probing_agent.run(
+        _PROBE_PROMPTS["project_root"],
         deps=None,
         usage_limits=UsageLimits(
             request_limit=constants.PROBING_AGENT_WORKDIR_REQUEST_LIMIT
@@ -190,7 +202,7 @@ async def probe_environment(ctx: RunContext[TaskState]) -> Environment:
     logger.trace("[Probing Agent] Looking for Git Information")
     git_probing_agent = init_probing_agent(output_type=GitStatus, deps_type=None)
     git_probing_agent_result = await git_probing_agent.run(
-        #    deps=starting_status,
+        _PROBE_PROMPTS["git_status"],
         usage_limits=UsageLimits(
             request_limit=constants.PROBING_AGENT_GIT_REQUEST_LIMIT
         ),
@@ -201,6 +213,7 @@ async def probe_environment(ctx: RunContext[TaskState]) -> Environment:
     dep_commands = Commands(build_command='echo "TODO: Identify" && :')
     command_probing_agent = init_probing_agent(output_type=Commands, deps_type=Commands)
     command_probing_agent_result = await command_probing_agent.run(
+        _PROBE_PROMPTS["commands"],
         deps=dep_commands,
         usage_limits=UsageLimits(
             request_limit=constants.PROBING_AGENT_COMMAND_REQUEST_LIMIT
@@ -213,6 +226,7 @@ async def probe_environment(ctx: RunContext[TaskState]) -> Environment:
         output_type=list[Package], deps_type=list[Package]
     )
     package_probing_agent_result = await package_probing_agent.run(
+        _PROBE_PROMPTS["packages"],
         deps=[],
         usage_limits=UsageLimits(
             request_limit=constants.PROBING_AGENT_PACKAGE_REQUEST_LIMIT
