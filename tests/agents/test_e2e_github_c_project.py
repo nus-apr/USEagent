@@ -26,6 +26,7 @@ from pydantic_ai.messages import (
     SystemPromptPart,
     ToolCallPart,
     ToolReturnPart,
+    UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
@@ -161,6 +162,17 @@ class ScriptedCDeveloper:
         tool_names = {t.name for t in info.function_tools}
         observed = [_text_of(t) for t in _tool_returns(messages)]
         instructions = _instructions(messages)
+
+        if "probe_environment" not in tool_names:
+            # Regression: probing agents were started without a user prompt, which the OpenAI Responses API rejects.
+            prompts = [
+                p.content
+                for p in messages[0].parts
+                if isinstance(p, UserPromptPart) and isinstance(p.content, str)
+            ]
+            assert (
+                prompts and prompts[0].strip()
+            ), "probing agent started without a user prompt"
 
         if "probe_environment" in tool_names:
             step = self._meta(messages)
